@@ -22,6 +22,75 @@ use crate::staging::FifoSink;
 /// state with [`RecoveryDeviceServer::set_device_state`] and
 /// [`RecoveryDeviceServer::set_recovery_status`] and polls
 /// [`RecoveryDeviceServer::take_activation`] after each access.
+///
+/// # Examples
+///
+/// The firmware of a Device builds the `RecoveryDeviceServer` from a
+/// [`RecoveryDeviceConfig`] and reports recovery mode. The transport server
+/// hands the writes of the Recovery Agent to `dispatch_write`: the image size,
+/// the image in 1 chunk and the activation.
+///
+/// ```
+/// # use openprot_ocp_recovery_api::command::{Length, RecoveryCommand, Transport};
+/// # use openprot_ocp_recovery_api::regs::{
+/// #     Capabilities, ComponentMemorySpace, DeviceRecoveryStatus, FifoEntryCount,
+/// #     FifoReset, FifoSize, HeartbeatPeriod, IndirectFifoCtrl, IndirectFifoStatus,
+/// #     MaxResponseTime, MaxTransferSize, RecoveryCtrl, RecoveryImageActivation,
+/// #     RecoveryImageIndex, RecoveryImageSelection, RecoveryReason,
+/// #     RecoveryReasonCode, ReportedState,
+/// # };
+/// # use openprot_ocp_recovery_server::{
+/// #     ActivationRequest, RamStaging, RecoveryDeviceConfig, RecoveryDeviceServer,
+/// # };
+/// # const DEVICE_ID_LEN: usize = match RecoveryCommand::DeviceId.length() {
+/// #     Length::Range { min, .. } => min,
+/// #     Length::Fixed(_) | Length::Payload { .. } => panic!("DEVICE_ID has a range"),
+/// # };
+/// # /// A whole number of FIFO entries, pushed in 1 write of the max transfer size.
+/// # const IMAGE: &[u8] = &[0x5a; 8];
+/// # const IMAGE_SIZE: FifoEntryCount =
+/// #     FifoEntryCount::from_bytes_exact(IMAGE.len() as u64).expect("whole entries");
+/// # const INDIRECT_FIFO_STATUS: IndirectFifoStatus = IndirectFifoStatus::code_region(
+/// #     FifoSize {
+/// #         entry_count: IMAGE_SIZE.saturating_add(FifoEntryCount::new(
+/// #             IndirectFifoStatus::RESERVED_ENTRY_COUNT,
+/// #         )),
+/// #     },
+/// #     MaxTransferSize { entry_count: IMAGE_SIZE },
+/// # )
+/// # .expect("the max transfer size fits the FIFO");
+/// # const FIRST_IMAGE: RecoveryImageIndex =
+/// #     RecoveryImageIndex::new(0).expect("the image index 0 fits the field");
+/// # let config = RecoveryDeviceConfig {
+/// #     capabilities: Capabilities::IDENTIFICATION
+/// #         .union(Capabilities::DEVICE_STATUS)
+/// #         .union(Capabilities::PUSH_C_IMAGE_SUPPORT)
+/// #         .union(Capabilities::FLASHLESS_BOOT)
+/// #         .union(Capabilities::FIFO_CMS_SUPPORT),
+/// #     cms_count: 1,
+/// #     max_response_time: MaxResponseTime { exponent: 0 },
+/// #     heartbeat_period: HeartbeatPeriod::NOT_SUPPORTED,
+/// #     device_id: &[0; DEVICE_ID_LEN],
+/// #     indirect_fifo_status: INDIRECT_FIFO_STATUS,
+/// # };
+/// let staging = RamStaging::<{ IMAGE.len() }>::new();
+/// let mut device = RecoveryDeviceServer::new(config, staging);
+/// let reason = RecoveryReasonCode::spec(RecoveryReason::FlashlessStreamingBoot);
+/// device.set_device_state(ReportedState::RecoveryMode(reason));
+/// device.set_recovery_status(DeviceRecoveryStatus::AwaitingRecoveryImage, FIRST_IMAGE);
+///
+/// let cms = ComponentMemorySpace::new(0);
+/// let selection = RecoveryImageSelection::UseRecoveryImageFromCms;
+/// let size = IndirectFifoCtrl::agent_write(cms, FifoReset::Reset, IMAGE_SIZE);
+/// let activate =
+///     RecoveryCtrl::agent_write(cms, selection, RecoveryImageActivation::ActivateRecoveryImage);
+/// device.dispatch_write(RecoveryCommand::IndirectFifoCtrl as u8, &size, Transport::Smbus);
+/// device.dispatch_write(RecoveryCommand::IndirectFifoData as u8, IMAGE, Transport::Smbus);
+/// device.dispatch_write(RecoveryCommand::RecoveryCtrl as u8, &activate, Transport::Smbus);
+///
+/// assert!(device.sink().is_complete());
+/// assert_eq!(device.take_activation(), Some(ActivationRequest { cms, selection }));
+/// ```
 pub struct RecoveryDeviceServer<S: FifoSink> {
     iface: RecoveryInterface,
     sink: S,

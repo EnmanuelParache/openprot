@@ -308,7 +308,8 @@ impl RecoveryInterface {
 
     /// The code region `new` stored from the board values. The write and read
     /// indices start at 0. A reset of `INDIRECT_FIFO_CTRL` that `dispatch_write`
-    /// accepts sets both indices to 0.
+    /// accepts sets both indices to 0. A write to `INDIRECT_FIFO_DATA` that
+    /// `dispatch_write` accepts advances both indices.
     pub fn indirect_fifo_status(&self) -> &IndirectFifoStatus {
         &self.indirect_fifo_status
     }
