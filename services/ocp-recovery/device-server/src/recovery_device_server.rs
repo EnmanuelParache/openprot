@@ -184,8 +184,9 @@ impl<S: FifoSink> RecoveryDeviceServer<S> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::flow::{FlowLoopback, RecoveryFlow, ResetRequest};
+    use crate::flow::{FlowLoopback, RecoveryFlow};
     use crate::ram_staging::RamStaging;
+    use crate::registers::ResetRequest;
     use core::cell::RefCell;
     use openprot_ocp_recovery_api::command::{RecoveryCommand, MAX_REGISTER_RESPONSE};
     use openprot_ocp_recovery_api::regs::{
