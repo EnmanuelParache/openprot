@@ -52,6 +52,13 @@ const KNOWN_PID: u64 = 0x07ec_a003_2000;
 /// Stop after this many master<->target exchanges.
 const MAX_EXCHANGES: u32 = 10;
 const XFER_DATA_LEN: usize = 16;
+/// The first bytes of the private write to the target; `:slave` checks them.
+const MASTER_WRITE_HEAD: [u8; XFER_DATA_LEN] = [
+    0xde, 0xad, 0xbe, 0xef, 0xca, 0xfe, 0xba, 0xbe, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
+];
+/// Length of the private write to the target: 68 bytes, the smallest max write
+/// length of OCP Secure Firmware Recovery 1.2 and the capture of the target.
+const MASTER_WRITE_LEN: usize = 68;
 const WAIT_LOG_SPINS: u32 = 0x0400_0000;
 /// Maximum consecutive idle spins while waiting for IBI work.
 const MAX_WAIT_SPINS: u32 = WAIT_LOG_SPINS * 8;
@@ -81,14 +88,15 @@ fn log_master_read_payload(exchange: u32, len: u32, data: &[u8; XFER_DATA_LEN]) 
     );
 }
 
-fn log_master_write_payload(exchange: u32, data: &[u8; XFER_DATA_LEN]) {
+fn log_master_write_payload(exchange: u32, len: u32, data: &[u8; XFER_DATA_LEN]) {
     let w0 = u32::from_be_bytes([data[0], data[1], data[2], data[3]]);
     let w1 = u32::from_be_bytes([data[4], data[5], data[6], data[7]]);
     let w2 = u32::from_be_bytes([data[8], data[9], data[10], data[11]]);
     let w3 = u32::from_be_bytes([data[12], data[13], data[14], data[15]]);
     pw_log::info!(
-        "MASTER_TX_TO_TARGET #{} 16B {:08x} {:08x} {:08x} {:08x}",
+        "MASTER_TX_TO_TARGET #{} {}B {:08x} {:08x} {:08x} {:08x}",
         exchange as u32,
+        len as u32,
         w0 as u32,
         w1 as u32,
         w2 as u32,
@@ -176,13 +184,17 @@ fn master_write_to_target(
     ctrl: &mut I3c2Controller<'_>,
     exchange: u32,
 ) -> Result<(), &'static str> {
-    let mut tx_buf: [u8; XFER_DATA_LEN] = [
-        0xde, 0xad, 0xbe, 0xef, 0xca, 0xfe, 0xba, 0xbe, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
-        0x88,
-    ];
+    // The first 16 bytes are fixed; the rest count up from their offset.
+    let mut tx_buf = [0u8; MASTER_WRITE_LEN];
+    for (i, b) in tx_buf.iter_mut().enumerate() {
+        *b = u8::try_from(i).unwrap_or(0);
+    }
+    tx_buf[..XFER_DATA_LEN].copy_from_slice(&MASTER_WRITE_HEAD);
     ctrl.priv_write(KNOWN_PID, &mut tx_buf)
         .map_err(|_| "private write failed")?;
-    log_master_write_payload(exchange, &tx_buf);
+    let mut head = [0u8; XFER_DATA_LEN];
+    head.copy_from_slice(&tx_buf[..XFER_DATA_LEN]);
+    log_master_write_payload(exchange, MASTER_WRITE_LEN as u32, &head);
     Ok(())
 }
 
