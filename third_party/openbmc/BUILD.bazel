@@ -1,0 +1,14 @@
+# Licensed under the Apache-2.0 license
+# SPDX-License-Identifier: Apache-2.0
+
+load("@rules_platform//platform_data:defs.bzl", "platform_data")
+
+# The tool runs on the build machine, and a build for an AST1060 platform,
+# such as `--platforms=//product/ast1060/qemu`, would otherwise build it for the
+# Cortex-M4.
+platform_data(
+    name = "ocp_recovery_tool",
+    platform = "@bazel_tools//tools:host_platform",
+    target = "@openbmc_libocp//:ocp-recovery-tool",
+    visibility = ["//visibility:public"],
+)

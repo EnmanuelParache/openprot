@@ -1,0 +1,41 @@
+# Licensed under the Apache-2.0 license
+# SPDX-License-Identifier: Apache-2.0
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "cli11",
+    hdrs = ["libocp/third_party/CLI/CLI.hpp"],
+    includes = ["libocp/third_party"],
+)
+
+cc_library(
+    name = "ocp_fw_recovery",
+    srcs = [
+        "libocp/src/i2c_transport.cpp",
+        "libocp/src/ocp_recovery.cpp",
+    ],
+    hdrs = ["libocp/include/ocp/ocp_recovery.hpp"],
+    copts = [
+        "-fexceptions",
+        "-std=c++23",
+    ],
+    includes = ["libocp/include"],
+)
+
+cc_binary(
+    name = "ocp-recovery-tool",
+    srcs = [
+        "libocp/tools/emulator_transport.hpp",
+        "libocp/tools/ocp_recovery_tool.cpp",
+    ],
+    # CLI11 throws, and the toolchain default is `-fno-exceptions`.
+    copts = [
+        "-fexceptions",
+        "-std=c++23",
+    ],
+    deps = [
+        ":cli11",
+        ":ocp_fw_recovery",
+    ],
+)
