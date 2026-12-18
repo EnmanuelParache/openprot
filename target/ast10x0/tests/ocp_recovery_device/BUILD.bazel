@@ -77,3 +77,25 @@ rust_binary_no_panics_test(
     binary = ":ocp_recovery_device",
     tags = ["kernel"],
 )
+
+# The OpenBMC `ocp-recovery-tool` pushes an image to the Device image on QEMU
+# with an I3C target mode. The first run builds QEMU, see README.md. The test
+# is manual, so wildcard runs and CI skip it.
+sh_test(
+    name = "openbmc_recovery_test",
+    timeout = "long",
+    srcs = ["run_openbmc_test.sh"],
+    args = [
+        "$(rootpath @qemu_arm_i3c//:qemu-system-arm)",
+        "$(rootpath //third_party/openbmc:ocp_recovery_tool)",
+        "$(rootpath //target/ast10x0/harness:qemu_runner)",
+        "$(rootpaths :ocp_recovery_device)",
+    ],
+    data = [
+        ":ocp_recovery_device",
+        "//target/ast10x0/harness:qemu_runner",
+        "//third_party/openbmc:ocp_recovery_tool",
+        "@qemu_arm_i3c//:qemu-system-arm",
+    ],
+    tags = ["manual"],
+)
