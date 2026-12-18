@@ -9,6 +9,12 @@
 //! Agent with `serve_private_write`. The thread stages the recovery image in
 //! the staging region of the board configuration and logs an activation. The
 //! Device image holds no verify or boot path.
+//!
+//! A Recovery Agent that runs the whole OCP Recovery sequence waits for the
+//! states a verify and boot path reports. The thread stands in for that path:
+//! it reports recovery pending once the announced image is staged, and running
+//! with recovery successful after the activation. The Device image verifies
+//! and boots nothing.
 
 #![no_std]
 #![no_main]
@@ -39,6 +45,18 @@ use crate::bus::TargetBus;
 use crate::staging::SliceStaging;
 
 pub struct Target {}
+
+/// How far the recovery has come, for the states the thread reports.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Progress {
+    /// The Device waits for the image.
+    AwaitingImage,
+    /// The image is staged, and the Device reported recovery pending.
+    ImageStaged,
+    /// The Recovery Agent activated the image, and the Device reported
+    /// recovery successful.
+    Activated,
+}
 
 /// The driver type of the I3C target. A named `fn` keeps the type nameable.
 type I3cHw = Ast1060I3c<fn(u32)>;
@@ -116,6 +134,7 @@ fn run() -> Result<(), &'static str> {
     );
 
     let mut bus = TargetBus::new(&mut ctrl);
+    let mut progress = Progress::AwaitingImage;
     loop {
         let Some(item) = work.dequeue() else {
             core::hint::spin_loop();
@@ -128,7 +147,7 @@ fn run() -> Result<(), &'static str> {
                     &mut bus,
                     data.get(..usize::from(len)).unwrap_or(&[]),
                 );
-                report_activation(&device, &mut flow);
+                progress = report_progress(&device, &mut flow, progress);
             }
             IbiWork::TargetDaAssignment => {
                 bus.controller().target_on_dynamic_address_assigned();
@@ -175,22 +194,67 @@ fn serve_frame(
 }
 
 /// Logs an activation the Recovery Agent wrote to `RECOVERY_CTRL`, with the
-/// number of bytes staged.
+/// number of bytes staged. Returns whether the Recovery Agent activated.
 fn report_activation(
     device: &RefCell<RecoveryDeviceServer<SliceStaging>>,
     flow: &mut RecoveryFlow<FlowLoopback<'_, SliceStaging>>,
-) {
+) -> bool {
     match flow.take_activation() {
         Ok(Some(_)) => {
             let Ok(device) = device.try_borrow() else {
                 pw_log::error!("Activation: the recovery flow holds the server");
-                return;
+                return true;
             };
             let staged = device.sink().staged().len();
             pw_log::info!("Activation: {} bytes staged", staged as u32);
+            true
         }
-        Ok(None) => {}
-        Err(_) => pw_log::error!("Recovery flow refused take_activation"),
+        Ok(None) => false,
+        Err(_) => {
+            pw_log::error!("Recovery flow refused take_activation");
+            false
+        }
+    }
+}
+
+/// Reports the states of a verify and boot path as the recovery advances, and
+/// returns the new progress. A failed report leaves the progress as it was, so
+/// the next write tries again.
+fn report_progress(
+    device: &RefCell<RecoveryDeviceServer<SliceStaging>>,
+    flow: &mut RecoveryFlow<FlowLoopback<'_, SliceStaging>>,
+    progress: Progress,
+) -> Progress {
+    match progress {
+        Progress::AwaitingImage => {
+            let complete = device
+                .try_borrow()
+                .is_ok_and(|device| device.sink().is_complete());
+            if !complete {
+                return progress;
+            }
+            let pending = ReportedState::RecoveryPending(config::RECOVERY_REASON);
+            if flow.set_device_state(pending).is_err() {
+                pw_log::error!("Recovery flow refused set_device_state");
+                return progress;
+            }
+            Progress::ImageStaged
+        }
+        Progress::ImageStaged => {
+            if !report_activation(device, flow) {
+                return progress;
+            }
+            let reported = flow.set_device_state(ReportedState::RunningRecoveryImage);
+            let status = flow.set_recovery_status(
+                DeviceRecoveryStatus::RecoverySuccessful,
+                config::FIRST_IMAGE,
+            );
+            if reported.is_err() || status.is_err() {
+                pw_log::error!("Recovery flow refused the report of the recovery");
+            }
+            Progress::Activated
+        }
+        Progress::Activated => progress,
     }
 }
 
