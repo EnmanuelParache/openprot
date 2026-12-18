@@ -53,6 +53,13 @@ const HOT_JOIN_RETRY_SPINS: u32 = 0x0400_0000;
 const HOT_JOIN_MAX_RETRIES: u32 = 64;
 const WAIT_MASTER_WRITE_SPINS: u32 = 0x0400_0000;
 const XFER_DATA_LEN: usize = 16;
+/// The private write of the controller (`target.rs`): [`MASTER_WRITE_LEN`]
+/// bytes, [`MASTER_WRITE_HEAD`] first and then each byte counting up from its
+/// offset. The length is the capture `IBI_MWR_DATA_MAX` of the driver.
+const MASTER_WRITE_LEN: usize = 68;
+const MASTER_WRITE_HEAD: [u8; XFER_DATA_LEN] = [
+    0xde, 0xad, 0xbe, 0xef, 0xca, 0xfe, 0xba, 0xbe, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
+];
 
 fn spin_wait(mut cycles: u32) {
     while cycles != 0 {
@@ -149,6 +156,23 @@ fn log_target_read_payload(ibi_count: u32, data: &[u8; XFER_DATA_LEN]) {
     );
 }
 
+/// Checks that the write arrived whole: a capture shorter than the write cuts it.
+fn check_master_write(len: u8, data: &[u8]) -> Result<(), &'static str> {
+    if usize::from(len) != MASTER_WRITE_LEN {
+        return Err("master write length differs");
+    }
+    for (i, b) in data.iter().take(MASTER_WRITE_LEN).enumerate() {
+        let want = MASTER_WRITE_HEAD
+            .get(i)
+            .copied()
+            .unwrap_or_else(|| u8::try_from(i).unwrap_or(0));
+        if *b != want {
+            return Err("master write payload differs");
+        }
+    }
+    Ok(())
+}
+
 fn wait_for_master_write(ibi_cons: &mut IbiConsumer, exchange: u32) -> Result<(), &'static str> {
     let mut spin_count = 0u32;
     loop {
@@ -165,7 +189,7 @@ fn wait_for_master_write(ibi_cons: &mut IbiConsumer, exchange: u32) -> Result<()
             IbiWork::Overflow => return Err("IBI queue overflow"),
             IbiWork::TargetMasterWrite { len, data, .. } => {
                 log_target_master_write(exchange, len, &data);
-                return Ok(());
+                return check_master_write(len, &data);
             }
             IbiWork::TargetDaAssignment => pw_log::info!("[IBI] TargetDaAssignment"),
             IbiWork::HotJoin => pw_log::info!("[IBI] hotjoin"),

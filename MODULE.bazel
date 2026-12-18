@@ -208,6 +208,15 @@ use_repo(hsm, "cloud_kms_hsm")
 qemu = use_extension("//third_party/qemu:extensions.bzl", "qemu")
 use_repo(qemu, "qemu_opentitan", "qemu_opentitan_src")
 
+# ── QEMU with an I3C target mode for the AST1060 (EnmanuelParache/qemu) ──
+# Built from source on first use, so only the targets that name it pay for it.
+qemu_arm_i3c = use_extension("//third_party/qemu:arm_i3c.bzl", "qemu_arm_i3c")
+use_repo(qemu_arm_i3c, "qemu_arm_i3c", "qemu_arm_i3c_src")
+
+# ── OpenBMC ocp-recovery-tool (swenson/openbmc, caliptra-ocp-recovery) ──
+openbmc = use_extension("//third_party/openbmc:extensions.bzl", "openbmc")
+use_repo(openbmc, "openbmc_libocp")
+
 # ── Python deps for QEMU tooling scripts (cfggen, flashgen) ──
 python = use_extension("@rules_python//python/extensions:python.bzl", "python")
 python.toolchain(

@@ -430,6 +430,50 @@
         }
       }
     },
+    "//third_party/openbmc:extensions.bzl%openbmc": {
+      "general": {
+        "bzlTransitiveDigest": "mH+05tjggyiFjJM6SesgGcTIb6PDrooU+C5esE72Ib4=",
+        "usagesDigest": "UdbCWRChKooK8VDQrklBDTVM5N6rep+/2xNBg0uSBQM=",
+        "recordedInputs": [
+          "REPO_MAPPING:,bazel_tools bazel_tools"
+        ],
+        "generatedRepoSpecs": {
+          "openbmc_libocp": {
+            "repoRuleId": "@@bazel_tools//tools/build_defs/repo:git.bzl%git_repository",
+            "attributes": {
+              "remote": "https://github.com/swenson/openbmc.git",
+              "commit": "66e2d8a04b068a25e563ee630622f1d00fce6a9e",
+              "build_file": "@@//third_party/openbmc:BUILD.libocp.bazel"
+            }
+          }
+        }
+      }
+    },
+    "//third_party/qemu:arm_i3c.bzl%qemu_arm_i3c": {
+      "general": {
+        "bzlTransitiveDigest": "JnM7vFs51v4jKVsBxzjxUn2u5H9CWLphX5897L7J2qw=",
+        "usagesDigest": "HQQwgXIftlIYjEwULC2Z+chuJW//WpU5Bg1b+DxLHNQ=",
+        "recordedInputs": [
+          "REPO_MAPPING:,bazel_tools bazel_tools"
+        ],
+        "generatedRepoSpecs": {
+          "qemu_arm_i3c_src": {
+            "repoRuleId": "@@bazel_tools//tools/build_defs/repo:git.bzl%git_repository",
+            "attributes": {
+              "remote": "https://github.com/EnmanuelParache/qemu.git",
+              "commit": "ea30379ee7539e5d5861296bcdccd3b01fdbd0de",
+              "build_file_content": "exports_files([\"configure\"])"
+            }
+          },
+          "qemu_arm_i3c": {
+            "repoRuleId": "@@//third_party/qemu:arm_i3c.bzl%_qemu_arm_i3c_build",
+            "attributes": {
+              "src": "@@+qemu_arm_i3c+qemu_arm_i3c_src//:configure"
+            }
+          }
+        }
+      }
+    },
     "//third_party/qemu:extensions.bzl%qemu": {
       "general": {
         "bzlTransitiveDigest": "1fO3TrsHZiuJ6u3zDjlKDDUVjXkL0PDyApgKVTF1Ai4=",

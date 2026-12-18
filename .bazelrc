@@ -97,6 +97,12 @@ run:virt_ast10x0  --run_under="//target/ast10x0/harness:qemu_runner \
   --cpu cortex-m4 --machine ast1030-evb --image "
 test:virt_ast10x0 --run_under="//target/ast10x0/harness:qemu_runner \
   --cpu cortex-m4 --machine ast1030-evb --image "
+# For a test that starts QEMU itself: the same build as virt_ast10x0 without
+# --run_under, which would run the test script as a firmware image.
+common:virt_ast10x0_driven --platforms=//target/ast10x0
+build:virt_ast10x0_driven --build_tag_filters=-do_not_build,-kernel_doc_test
+common:virt_ast10x0_driven --@pigweed//pw_kernel:enable_tests=true
+common:virt_ast10x0_driven --//target/ast10x0:qemu=true
 # Mirrors k_common's test_tag_filters and adds -hardware (physical-board-only tests).
 # Combined into one flag to avoid the Bazel 'expanded from multiple configs' warning
 # that fires when --test_tag_filters is set by both k_common and this config.

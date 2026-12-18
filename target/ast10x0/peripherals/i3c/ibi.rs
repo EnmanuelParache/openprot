@@ -39,15 +39,19 @@ pub const IBI_DATA_MAX: u8 = 16;
 /// Writes longer than this are truncated (`len` reports the captured length);
 /// the ISR drains the excess so the FIFO stays aligned.
 ///
+/// 68 is the smallest max write length (MWL) that OCP Secure Firmware Recovery
+/// 1.2 allows an I3C Device to advertise through GETMWL: the command byte, the
+/// 2 length bytes, 64 bytes of payload and the PEC. A smaller capture cuts the
+/// write of a Recovery Agent that fills a 64-byte payload.
+///
 /// **Sizing is ISR-stack-bound, not RAM-bound.** `IbiWork` is passed by value
 /// through the enqueue path, so the ISR transiently stacks roughly
 /// `2 * (IBI_MWR_DATA_MAX + 8)` bytes per enqueue on top of the ISR's own
 /// bounce buffer (also this size, see `isr_target_responses`). 128 was
-/// empirically enough to HardFault the kernel handler stack on AST1060; 64
-/// keeps the total below the original 256-byte-bounce-buffer footprint while
-/// quadrupling the old 16-byte payload cap. Static cost of the rings is
-/// `(IBI_MWR_DATA_MAX + 8) * IBIQ_DEPTH * 4 buses` (~4.6 KiB at 64).
-pub const IBI_MWR_DATA_MAX: usize = 64;
+/// empirically enough to HardFault the kernel handler stack on AST1060; 68
+/// keeps the total close to the 64-byte footprint. Static cost of the rings is
+/// `(IBI_MWR_DATA_MAX + 8) * IBIQ_DEPTH * 4 buses` (~4.8 KiB at 68).
+pub const IBI_MWR_DATA_MAX: usize = 68;
 
 // =============================================================================
 // IBI Work Item

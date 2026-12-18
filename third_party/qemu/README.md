@@ -69,3 +69,17 @@ These files were ported from `opentitan/third_party/qemu/` at the same upstream 
 as the pinned QEMU tag above. When upgrading the QEMU version, re-port `extensions.bzl`
 (update the tag + sha256), update `requirements.txt` if script deps changed, and re-verify
 `cfggen`/`flashgen`/`otptool` still work against the new scripts.
+
+## QEMU with an I3C target mode for the AST1060
+
+Stock QEMU has no I3C target mode for the DesignWare I3C core of the AST1060, so an AST1060 image that runs as an I3C target cannot run on it. The fork [`EnmanuelParache/qemu`](https://github.com/EnmanuelParache/qemu), branch `i3c-target-mode`, adds that mode and an `i3c-socket` device that plays the I3C controller over a TCP socket, with the frames of the I3C socket of the Caliptra MCU emulator.
+
+`arm_i3c.bzl` pins the commit and builds `qemu-system-arm` from source in a repository rule, with the target list `arm-softmmu`. The target `@qemu_arm_i3c//:qemu-system-arm` is the binary. Only the targets that name it build QEMU, which takes 10 to 15 minutes on the first use.
+
+The build needs these host packages:
+
+```
+sudo apt install ninja-build pkgconf libglib2.0-dev libpixman-1-dev libslirp-dev flex bison
+```
+
+The QEMU project limits AI-generated content in contributions (`docs/devel/llm-usage.rst` in the QEMU tree), and AI assistance wrote parts of the fork, so the fork is not ready to send to QEMU.
