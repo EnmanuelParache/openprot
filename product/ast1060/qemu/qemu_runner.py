@@ -11,6 +11,7 @@ QEMU (harmless when unused), so both signalling mechanisms work transparently.
 import argparse
 import logging
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -38,6 +39,9 @@ except ImportError as e:
     print(f"Fatal: runfiles could not find qemu: {e}", file=sys.stderr)
     sys.exit(1)
 
+# A locally built QEMU (for example with the I3C target model) replaces the
+# pinned one.
+_QEMU_ARM = os.environ.get("AST10X0_QEMU", _QEMU_ARM)
 assert _QEMU_ARM is not None
 
 PASS_SENTINEL = b"TEST_RESULT:PASS"
@@ -200,6 +204,8 @@ def _main(args) -> None:
 
     if args.qemu_args:
         qemu_args.extend(args.qemu_args)
+    # Extra arguments from the environment: `--qemu-args` cannot carry options.
+    qemu_args.extend(shlex.split(os.environ.get("AST10X0_QEMU_ARGS", "")))
 
     _LOG.info("Invoking QEMU: %s", qemu_args)
 
