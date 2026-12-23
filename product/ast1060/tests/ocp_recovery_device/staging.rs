@@ -32,6 +32,13 @@ impl SliceStaging {
     pub fn staged(&self) -> &[u8] {
         self.region.get(..self.len).unwrap_or(&[])
     }
+
+    /// Whether the staged bytes amount to the size the Recovery Agent
+    /// announced. Returns `false` before `begin_image`.
+    pub fn is_complete(&self) -> bool {
+        self.announced
+            .is_some_and(|announced| announced == self.len as u64)
+    }
 }
 
 impl FifoSink for SliceStaging {
