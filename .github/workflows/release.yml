@@ -77,7 +77,25 @@ jobs:
             --version "${TAG}" \
             --source-archive "release-artifacts/openprot-${TAG}.tar.gz" \
             --created "$(git show -s --format=%cI "${GITHUB_SHA}")" \
+            --download --cache-dir "${RUNNER_TEMP}/sbom-cache" \
             --output "release-artifacts/openprot-${TAG}.spdx.json"
+        echo "cached files: $(ls "${RUNNER_TEMP}/sbom-cache" | wc -l)"
+
+    - name: Generate the SBOM again from the cache, without the network
+      # An unreachable proxy makes any request fail, so this passes only if
+      # the cache serves every file, and the SBOM must not change.
+      run: |
+        HTTPS_PROXY=http://127.0.0.1:9 python3 presubmit/gen_sbom.py \
+            --cargo-lock $(git ls-files '*Cargo.lock') \
+            --module-lock MODULE.bazel.lock \
+            --commit "${GITHUB_SHA}" \
+            --version "${TAG}" \
+            --source-archive "release-artifacts/openprot-${TAG}.tar.gz" \
+            --created "$(git show -s --format=%cI "${GITHUB_SHA}")" \
+            --download --cache-dir "${RUNNER_TEMP}/sbom-cache" \
+            --output "${RUNNER_TEMP}/second.spdx.json"
+        cmp "${RUNNER_TEMP}/second.spdx.json" \
+            "release-artifacts/openprot-${TAG}.spdx.json"
 
     - name: Checksums
       run: |
